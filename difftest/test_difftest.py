@@ -93,6 +93,16 @@ def test_corpus_is_loaded() -> None:
 
 
 @needs_corpus
+@pytest.mark.parametrize("case", _WITH_PROOF, ids=_WITH_PROOF_IDS)
+def test_corpus_blob_matches_its_recorded_digest(case: Case) -> None:
+    """A proof blob that has changed on disk invalidates every result measured from it"""
+    want = case.raw.get("proof_sha256")
+    if not want:
+        pytest.skip("case records no digest")
+    assert case.sha256() == want, "%s has changed on disk" % case.id
+
+
+@needs_corpus
 def test_reference_rejects_the_missing_nsec3_case(oracle) -> None:
     """Pin the reference itself on the case the whole corpus turns on
 
