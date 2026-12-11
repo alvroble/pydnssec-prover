@@ -61,6 +61,7 @@ The main entry point is the `verify_byte_stream` function, which takes an RFC 91
 ```python
 from pydnssec_prover import verify_byte_stream
 import json
+import time
 
 # Example RFC 9102 proof bytes (you would get this from a DNSSEC-enabled resolver)
 proof_bytes = bytes.fromhex("00002e000100002bb3...")  # Your proof data here
@@ -71,8 +72,14 @@ result_json = verify_byte_stream(proof_bytes, "example.com.")
 # Parse the JSON result
 result = json.loads(result_json)
 
+now = int(time.time())
 if "error" in result:
     print(f"Validation failed: {result['error']}")
+elif not (result["valid_from"] <= now <= result["expires"]):
+    # The library never reads the clock: rejecting a proof outside its window is your job
+    print("Proof is not valid at the current time")
+elif not result["verified_rrs"]:
+    print("The proof is valid but holds no records for this name")
 else:
     print(f"✅ Validation successful!")
     print(f"Valid from: {result['valid_from']}")
@@ -93,6 +100,14 @@ else:
   - **proof_bytes**: RFC 9102 DNSSEC proof as bytes
   - **name_to_resolve**: Domain name to resolve (e.g., "example.com.")
   - **Returns**: JSON string with verification results or error information
+
+`verified_rrs` holds only the records `name_to_resolve` resolves to, following any CNAME and
+DNAME records in the proof, so it may be empty for a valid proof that says nothing about that
+name.
+
+> **You must check the time yourself.** The library does not read the clock. Before using any
+> record, check that the current UNIX time is between `valid_from` and `expires`. Otherwise an
+> expired or not-yet-valid proof will be accepted.
 
 ### Response Format
 
@@ -117,6 +132,9 @@ else:
   "error": "invalid"
 }
 ```
+
+`error` is one of `"Bad name to resolve"`, `"invalid"`, `"unsupported_algorithm"` or
+`"validation_count_limited"`. Malformed proof bytes are reported as `"invalid"`.
 
 ### Lower-level APIs
 
