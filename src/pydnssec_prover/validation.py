@@ -236,8 +236,6 @@ def verify_rrsig(signature: RRSig, dnskeys: List[DnsKey], records: List[Record])
             hasher = Hasher.sha256()
         elif signature.algorithm == 14:  # ECDSA Curve P-384 with SHA-384
             hasher = Hasher.sha384()
-        elif signature.algorithm == 15:  # ECDSA Curve P-521 with SHA-512
-            hasher = Hasher.sha512()
         else:
             raise ValidationError(ValidationError.ErrorType.UNSUPPORTED_ALGORITHM,
                                 f"Algorithm {signature.algorithm} not supported")
