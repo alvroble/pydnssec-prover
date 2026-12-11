@@ -1,14 +1,12 @@
 // difftest-oracle: the Rust reference side of the pydnssec-prover differential harness.
 //
-// Adapted from testdata/proofcheck.rs in the dnssec-verify test corpus, which does the same job
-// for one file at a time and only reports TXT records. This version:
+// It wraps dnssec-prover 0.6.10 and:
 //   * speaks a batch line protocol on stdin so one process handles the whole corpus,
 //   * dumps EVERY verified record canonically (name, type, and the full RFC 1035 wire encoding
-//     produced by dnssec_prover::ser::write_rr with ttl forced to 0), not just TXT,
+//     produced by dnssec_prover::ser::write_rr with ttl forced to 0),
 //   * dumps resolve_name() output the same way.
 //
-// It links the same dnssec-prover 0.6.10 the corpus oracle used. It performs NO wall-clock check
-// and NO BIP 353 check, exactly like verify_rr_stream itself. Clock pinning is the harness's job.
+// It performs NO wall-clock check and NO BIP 353 check, exactly like verify_rr_stream itself. Clock pinning is the harness's job.
 //
 // Batch protocol, one request per stdin line:
 //     <id> \t <proof-hex> \t <name-to-resolve or ->

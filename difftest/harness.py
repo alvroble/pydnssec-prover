@@ -35,6 +35,9 @@ DEFAULT_CORPUS_CANDIDATES = [
     os.path.join(HERE, "corpus"),
 ]
 
+# The five BIP 353 proofs are not duplicated in the corpus. They live with the unit tests.
+BIP353_DIR = os.path.join(REPO, "tests", "data", "bip353")
+
 ORACLE_DIR = os.path.join(HERE, "oracle")
 ORACLE_BIN = os.path.join(ORACLE_DIR, "target", "release", "difftest-oracle")
 
@@ -105,7 +108,7 @@ def find_corpus() -> str:
             return os.path.abspath(cand)
     raise CorpusMissing(
         "no DNSSEC proof corpus found. Set DIFFTEST_CORPUS to a directory containing "
-        "INDEX.json, live/ and bip353/, or vendor one into difftest/corpus. Tried: "
+        "INDEX.json and live/, or vendor one into difftest/corpus. Tried: "
         + ", ".join(c for c in DEFAULT_CORPUS_CANDIDATES if c)
     )
 
@@ -116,7 +119,8 @@ def ensure_oracle(autobuild: bool = True) -> str:
         return ORACLE_BIN
     if not autobuild or os.environ.get("DIFFTEST_AUTOBUILD") == "0":
         raise OracleMissing(
-            "Rust reference oracle not built. Run: (cd %s && cargo build --release)" % ORACLE_DIR
+            "Rust reference oracle not built. Run: (cd %s && cargo build --release --locked)"
+            % ORACLE_DIR
         )
     cargo = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
     if not os.path.isfile(cargo):
@@ -124,9 +128,10 @@ def ensure_oracle(autobuild: bool = True) -> str:
             "cargo not found, cannot build the Rust reference oracle. Install a Rust toolchain "
             "or set DIFFTEST_AUTOBUILD=0 and build %s by hand." % ORACLE_DIR
         )
-    # Online by default: a fresh cargo cache has none of the locked dependencies, so --offline
-    # fails on a clean runner. Set DIFFTEST_OFFLINE=1 once they are cached.
-    cmd = [cargo, "build", "--release"]
+    # --locked enforces the pinned Cargo.lock. Online by default: a fresh cargo cache has none of
+    # the locked dependencies, so --offline fails on a clean runner. Set DIFFTEST_OFFLINE=1 once
+    # they are cached.
+    cmd = [cargo, "build", "--release", "--locked"]
     if os.environ.get("DIFFTEST_OFFLINE") == "1":
         cmd.append("--offline")
     proc = subprocess.run(cmd, cwd=ORACLE_DIR, capture_output=True, text=True)
@@ -199,7 +204,10 @@ def load_cases(corpus: Optional[str] = None) -> List[Case]:
     cases: List[Case] = []
     for entry in index["cases"]:
         proof_rel = entry.get("proof_bin")
-        proof_path = os.path.join(corpus, proof_rel) if proof_rel else None
+        if proof_rel and entry.get("source") == "bip353-example":
+            proof_path = os.path.join(BIP353_DIR, os.path.basename(proof_rel))
+        else:
+            proof_path = os.path.join(corpus, proof_rel) if proof_rel else None
         if proof_path and not os.path.isfile(proof_path):
             proof_path = None
         cases.append(

@@ -85,8 +85,8 @@ def test_corpus_is_loaded() -> None:
     if not _ALL_CASES and os.environ.get("DIFFTEST_ALLOW_NO_CORPUS") == "1":
         pytest.skip("no corpus, and DIFFTEST_ALLOW_NO_CORPUS=1")
     assert _ALL_CASES, (
-        "corpus did not load. Set DIFFTEST_CORPUS to a directory containing INDEX.json, live/ "
-        "and bip353/, or vendor one into difftest/corpus."
+        "corpus did not load. Set DIFFTEST_CORPUS to a directory containing INDEX.json and "
+        "live/, or vendor one into difftest/corpus."
     )
     assert len(_WITH_PROOF) >= 30, "corpus has suspiciously few replayable proofs"
     assert _NO_PROOF, "corpus should contain negative cases with no proof bytes"

@@ -29,7 +29,7 @@ python3 difftest/mutants.py --write       # dump diverging mutated proofs to dif
 
 Dependencies: pytest and the standard library on the Python side, a Rust toolchain on the
 reference side. Nothing else. `run.py` and `pytest` build the reference binary on first use with
-`cargo build --release`, online, since a fresh cargo cache has none of the locked dependencies.
+`cargo build --release --locked`, online, since a fresh cargo cache has none of the locked dependencies.
 Set `DIFFTEST_OFFLINE=1` to add `--offline` once they are cached, or `DIFFTEST_AUTOBUILD=0` to
 require a hand build.
 
@@ -56,8 +56,7 @@ report header states which tree it measured, and says so when the working tree i
 A pinned copy lives in `difftest/corpus` and is used by default, so a clean checkout runs the
 whole suite with no setup. It is 42 cases: 31 live proofs, 6 live negatives, and BIP 353's own 5
 example proofs. `INDEX.json` records the sha256 every blob must have, and
-`test_corpus_blob_matches_its_recorded_digest` checks all 36 before anything is measured against
-them.
+`test_corpus_blob_matches_its_recorded_digest` checks all 36 of them.
 
 To run against a different or freshly captured corpus:
 
@@ -68,8 +67,8 @@ DIFFTEST_CORPUS=/path/to/corpus pytest difftest/
 With no corpus at all the suite fails with that message rather than skipping quietly; set
 `DIFFTEST_ALLOW_NO_CORPUS=1` for a skip instead.
 
-The five BIP 353 proofs are also checked into `tests/data/bip353` and run from
-`tests/test_bip353.py`, independently of any of this.
+The five BIP 353 proofs are read from `tests/data/bip353`, where `tests/test_bip353.py` also
+runs them. The corpus holds no second copy.
 
 Six of the 42 cases carry no proof bytes. They are names for which the reference could not
 *build* a proof at all: NXDOMAIN, NODATA, Cloudflare NSEC black lies. There is nothing to replay
@@ -139,4 +138,4 @@ Mutated-bytes differential, 50 mutants each of four base proofs: 200 of 200 matc
 upstream `main` the same run gives 25 match and 11 diverge on the corpus, 64 of 200 mutants
 diverging, which is what this harness was built to find.
 
-`.github/workflows/ci.yml` runs `tests/`, then the corpus digest check, then `difftest/`.
+`.github/workflows/ci.yml` runs `tests/` then `difftest/`, on Python 3.8 to 3.12.
