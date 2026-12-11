@@ -66,6 +66,7 @@ def _py_fingerprint(side: Dict[str, Any]) -> Any:
         side.get("max_cache_ttl"),
         rrs("verified_rrs"),
         rrs("resolved"),
+        json.dumps(side.get("byte_stream"), sort_keys=True),
     )
 
 

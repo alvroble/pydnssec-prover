@@ -7,7 +7,11 @@ Runs the same DNSSEC proof bytes through both implementations and requires them 
 
 Compared, per proof: the accept or reject decision, the specific error on reject, `valid_from`,
 `expires`, `max_cache_ttl`, the full set of verified records including name, type and rdata byte
-for byte, and the output of `resolve_name`. Any difference is a failure.
+for byte, and the output of `resolve_name`. For a valid proof, the JSON from the public
+`verify_byte_stream(proof, name)` must equal the JSON from the same function in the reference's
+uniffi binding, field for field. The harness compares that JSON only when both sides accept the
+proof, so its error strings are not compared. The binding writes Debug names such as `Invalid`, and
+the port writes `invalid`, which `tests/test_bip353.py` requires. Any difference is a failure.
 
 It is a hard oracle rather than a reading of the RFCs. That matters for DNSSEC, where the
 dangerous bugs are not "the signature check is wrong" but "a record that had to be present was

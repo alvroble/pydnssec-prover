@@ -17,6 +17,7 @@ Deliberate choices:
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import traceback
@@ -130,13 +131,15 @@ def run_one(case_id: str, proof: bytes, name: Optional[str]) -> Dict[str, Any]:
         out["resolve_crash"] = "%s: %s" % (type(exc).__name__, exc)
         return out
     out["resolved"] = [_rr_dict_safe(r) for r in resolved]
+    try:
+        out["byte_stream"] = json.loads(pdp.verify_byte_stream(proof, dotted))
+    except Exception as exc:
+        out["byte_stream"] = {"crash": "%s: %s" % (type(exc).__name__, exc)}
     return out
 
 
 def _main() -> int:
     """Batch mode, same line protocol as the Rust oracle. Used for cross-checking only."""
-    import json
-
     for line in sys.stdin:
         line = line.rstrip("\n")
         if not line.strip():

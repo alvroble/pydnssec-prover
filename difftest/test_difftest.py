@@ -209,6 +209,37 @@ def test_comparator_catches_record_content_order_and_count() -> None:
     assert compare(rejected, crashed)
 
 
+_TXT_A = {"type": "txt", "name": "a.", "contents": "aa"}
+_TXT_B = {"type": "txt", "name": "b.", "contents": "bb"}
+_BYTE_STREAM = {"valid_from": 100, "expires": 200, "max_cache_ttl": 30, "verified_rrs": [_TXT_A]}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(_BYTE_STREAM, verified_rrs=[_TXT_A, _TXT_B]),
+        dict(_BYTE_STREAM, verified_rrs=[dict(_TXT_A, contents="ab")]),
+        dict(_BYTE_STREAM, expires=201),
+        {"crash": "KeyError: 'name'"},
+    ],
+    ids=["record_for_another_name", "txt_contents", "expires", "python_crash"],
+)
+def test_comparator_catches_a_verify_byte_stream_divergence(bad: Dict[str, Any]) -> None:
+    rust = {
+        "parsed": True,
+        "rr_count": 2,
+        "result": "valid",
+        "valid_from": 100,
+        "expires": 200,
+        "max_cache_ttl": 30,
+        "verified_rrs": [{"n": "a.", "t": 16, "w": "aa"}, {"n": "b.", "t": 16, "w": "bb"}],
+        "resolved": [{"n": "a.", "t": 16, "w": "aa"}],
+        "byte_stream": _BYTE_STREAM,
+    }
+    assert compare(rust, dict(rust)) == []
+    assert compare(rust, dict(rust, byte_stream=bad))
+
+
 @needs_corpus
 def test_clock_pinning_never_uses_now() -> None:
     """Every pinned time must sit inside its own case's recorded window, not near today"""

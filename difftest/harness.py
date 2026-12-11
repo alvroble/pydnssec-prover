@@ -2,7 +2,8 @@
 
 For every proof in the corpus the port must produce exactly what dnssec-prover 0.6.10 produces:
 the same accept or reject decision, the same error, the same valid_from / expires /
-max_cache_ttl, the same verified records byte for byte, the same resolve_name output.
+max_cache_ttl, the same verified records byte for byte, the same resolve_name output, the same
+verify_byte_stream JSON.
 
 Nothing here is compared against the wall clock. The corpus is a set of snapshots and most of it
 has expired. Neither implementation checks the clock inside verify_rr_stream; both return the
@@ -342,6 +343,11 @@ def compare(rust: Dict[str, Any], py: Dict[str, Any]) -> List[str]:
     if rust.get("result") == "valid" and py.get("result") == "valid":
         diffs.extend(_compare_rr_lists("verified_rrs", rust.get("verified_rrs"), py.get("verified_rrs")))
         diffs.extend(_compare_rr_lists("resolved", rust.get("resolved"), py.get("resolved")))
+        if rust.get("byte_stream") != py.get("byte_stream"):
+            diffs.append(
+                "verify_byte_stream: different JSON\n    rust  : %s\n    python: %s"
+                % (json.dumps(rust.get("byte_stream"), sort_keys=True), json.dumps(py.get("byte_stream"), sort_keys=True))
+            )
 
     if py.get("resolve_crash"):
         diffs.append("python resolve_name raised: %s" % py["resolve_crash"])

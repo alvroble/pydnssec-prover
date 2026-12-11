@@ -4,7 +4,8 @@
 //   * speaks a batch line protocol on stdin so one process handles the whole corpus,
 //   * dumps EVERY verified record canonically (name, type, and the full RFC 1035 wire encoding
 //     produced by dnssec_prover::ser::write_rr with ttl forced to 0),
-//   * dumps resolve_name() output the same way.
+//   * dumps resolve_name() output the same way,
+//   * emits the public verify_byte_stream() JSON as the binding returns it.
 //
 // It performs NO wall-clock check and NO BIP 353 check, exactly like verify_rr_stream itself. Clock pinning is the harness's job.
 //
@@ -16,6 +17,7 @@
 //     difftest-oracle <proof.bin> [name]
 
 use std::env;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, BufRead, Write};
 
@@ -83,6 +85,35 @@ fn err_name(e: &ValidationError) -> &'static str {
     }
 }
 
+// verify_byte_stream and do_verify_byte_stream: uniffi/src/lib.rs at dnssec-prover v0.6.10.
+pub fn verify_byte_stream(stream: Vec<u8>, name_to_resolve: String) -> String {
+    let name = match Name::try_from(name_to_resolve) {
+        Ok(name) => name,
+        Err(()) => return "{\"error\":\"Bad name to resolve\"}".to_string(),
+    };
+    match do_verify_byte_stream(stream, name) {
+        Ok(r) => r,
+        Err(e) => format!("{{\"error\":\"{:?}\"}}", e),
+    }
+}
+
+fn do_verify_byte_stream(stream: Vec<u8>, name_to_resolve: Name) -> Result<String, ValidationError> {
+    let rrs = parse_rr_stream(&stream).map_err(|()| ValidationError::Invalid)?;
+    let verified_rrs = verify_rr_stream(&rrs)?;
+    let resolved_rrs = verified_rrs.resolve_name(&name_to_resolve);
+    let mut resp = String::new();
+    write!(&mut resp, "{}",
+        format_args!("{{\"valid_from\": {}, \"expires\": {}, \"max_cache_ttl\": {}, \"verified_rrs\": [",
+        verified_rrs.valid_from, verified_rrs.expires, verified_rrs.max_cache_ttl)
+    ).expect("Write to a String shouldn't fail");
+    for (idx, rr) in resolved_rrs.iter().enumerate() {
+        write!(&mut resp, "{}{}", if idx != 0 { ", " } else { "" }, rr.json())
+            .expect("Write to a String shouldn't fail");
+    }
+    resp += "]}";
+    Ok(resp)
+}
+
 fn run_one(id: &str, proof: &[u8], name: Option<&str>) -> String {
     let rrs = match parse_rr_stream(proof) {
         Ok(r) => r,
@@ -103,33 +134,34 @@ fn run_one(id: &str, proof: &[u8], name: Option<&str>) -> String {
         ),
         Ok(v) => {
             let verified: Vec<String> = v.verified_rrs.iter().map(|rr| rr_json(rr)).collect();
-            let resolved = match name {
-                None => "null".to_string(),
+            let (resolved, byte_stream) = match name {
+                None => ("null".to_string(), "null".to_string()),
                 Some(n) => {
                     let dotted = if n.ends_with('.') {
                         n.to_string()
                     } else {
                         format!("{}.", n)
                     };
-                    match TryInto::<Name>::try_into(dotted) {
-                        Err(_) => "null".to_string(),
+                    match TryInto::<Name>::try_into(dotted.clone()) {
+                        Err(_) => ("null".to_string(), "null".to_string()),
                         Ok(name) => {
                             let recs: Vec<String> =
                                 v.resolve_name(&name).into_iter().map(|rr| rr_json(rr)).collect();
-                            format!("[{}]", recs.join(","))
+                            (format!("[{}]", recs.join(",")), verify_byte_stream(proof.to_vec(), dotted))
                         }
                     }
                 }
             };
             format!(
-                "{{\"id\":\"{}\",\"parsed\":true,\"rr_count\":{},\"result\":\"valid\",\"valid_from\":{},\"expires\":{},\"max_cache_ttl\":{},\"verified_rrs\":[{}],\"resolved\":{}}}",
+                "{{\"id\":\"{}\",\"parsed\":true,\"rr_count\":{},\"result\":\"valid\",\"valid_from\":{},\"expires\":{},\"max_cache_ttl\":{},\"verified_rrs\":[{}],\"resolved\":{},\"byte_stream\":{}}}",
                 esc(id),
                 n_rrs,
                 v.valid_from,
                 v.expires,
                 v.max_cache_ttl,
                 verified.join(","),
-                resolved
+                resolved,
+                byte_stream
             )
         }
     }
