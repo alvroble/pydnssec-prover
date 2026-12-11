@@ -9,7 +9,7 @@ from typing import List, Set, Optional, Tuple, Union
 from dataclasses import dataclass
 from enum import Enum
 from functools import cmp_to_key
-import time
+import json
 from io import BytesIO
 
 try:
@@ -694,26 +694,35 @@ def verify_byte_stream(stream: bytes, name_to_resolve: str) -> str:
     Verifies an RFC 9102-formatted proof and returns verified records matching the given name
     (resolving any C/DNAMEs as required).
     
-    This function matches the UniFFI interface from the Rust implementation.
-    
+    This function matches the UniFFI interface from the Rust implementation: only the records
+    `name_to_resolve` resolves to are returned, so `verified_rrs` is empty when the proof is valid
+    but says nothing about that name.
+
+    The caller MUST still check that the current UNIX time lies between `valid_from` and
+    `expires` before using any returned record. Neither this function nor verify_rr_stream reads
+    the clock.
+
     Args:
         stream: RFC 9102-formatted proof as bytes
         name_to_resolve: Domain name to resolve
-        
+
     Returns:
-        JSON string with verification results or error
+        JSON string with verification results, or {"error": <code>} where code is
+        "Bad name to resolve" or a ValidationError.ErrorType value
     """
     try:
         name = Name(name_to_resolve)
     except ValueError:
-        return '{"error":"Bad name to resolve"}'
-    
+        return json.dumps({"error": "Bad name to resolve"})
+
     try:
         return _do_verify_byte_stream(stream, name)
     except ValidationError as e:
-        return f'{{"error":"{e.error_type.value}"}}'
-    except Exception as e:
-        return f'{{"error":"Invalid: {str(e)}"}}'
+        return json.dumps({"error": e.error_type.value})
+    except Exception:
+        # Parse failures and anything else are reported as a fixed code, as in the Rust version,
+        # so no input-derived text reaches the output
+        return json.dumps({"error": ValidationError.ErrorType.INVALID.value})
 
 
 def _do_verify_byte_stream(stream: bytes, name_to_resolve: Name) -> str:
@@ -728,16 +737,15 @@ def _do_verify_byte_stream(stream: bytes, name_to_resolve: Name) -> str:
     # Parse RR stream from bytes
     rrs = rr.parse_rr_stream(stream)
     
-    # Verify the RR stream  
+    # Verify the RR stream
     verified_rrs = verify_rr_stream(rrs)
-    
-    # Return all verified records (not just the ones matching the resolved name)
-    
-    # Format as JSON
-    import json
-    
+
+    # Only the records the requested name resolves to: returning every verified record would hand
+    # the caller authenticated data for names it never asked about
+    resolved_rrs = verified_rrs.resolve_name(name_to_resolve)
+
     verified_rrs_json = []
-    for record in verified_rrs.verified_rrs:
+    for record in resolved_rrs:
         # Convert record to JSON (assuming records have a to_json method)
         if hasattr(record, 'to_json'):
             try:

@@ -15,7 +15,7 @@ import os
 import pytest
 
 from pydnssec_prover.rr import Name, Txt, parse_rr_stream
-from pydnssec_prover.validation import verify_rr_stream, ValidationError
+from pydnssec_prover.validation import verify_rr_stream, verify_byte_stream, ValidationError
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data", "bip353")
 
@@ -93,3 +93,43 @@ def test_single_byte_corruption_is_fatal(case):
 
     with pytest.raises(Exception):
         verify_rr_stream(parse_rr_stream(bytes(proof)))
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["case"] for c in CASES])
+def test_verify_byte_stream_returns_only_the_requested_name(case):
+    """The public API answers for the name asked about, through any CNAME, and nothing else"""
+    result = json.loads(verify_byte_stream(_read_proof(case), case["query_name"]))
+
+    if not case["chain_valid"]:
+        assert result == {"error": "invalid"}
+        return
+
+    assert result["valid_from"] == case["valid_from"]
+    assert result["expires"] == case["expires"]
+    assert result["max_cache_ttl"] == case["max_cache_ttl"]
+    assert [rr["contents"] for rr in result["verified_rrs"] if rr["type"] == "txt"] == case["records"]
+
+
+@pytest.mark.parametrize("case", [c for c in CASES if c["chain_valid"]],
+                         ids=[c["case"] for c in CASES if c["chain_valid"]])
+def test_verify_byte_stream_unrelated_name_gets_no_records(case):
+    """
+    A valid proof for one name must not answer for another
+
+    verify_byte_stream used to return every verified record whatever name was asked for, so a
+    wallet resolving alice@example.com could be handed bob's payment instructions.
+    """
+    proof = _read_proof(case)
+    for name in ("totally.unrelated.example.",
+                 # one label above the query: a parent of the answer is still a different name
+                 case["query_name"].split(".", 1)[1]):
+        result = json.loads(verify_byte_stream(proof, name))
+        assert "error" not in result
+        assert result["verified_rrs"] == []
+
+
+@pytest.mark.parametrize("stream", [b"", b"invalid_data", b"\xc0\x00", b'"\\'])
+def test_verify_byte_stream_errors_are_fixed_codes(stream):
+    """Malformed input gives a fixed error code as valid JSON, never input-derived text"""
+    assert json.loads(verify_byte_stream(stream, "example.com.")) == {"error": "invalid"}
+    assert json.loads(verify_byte_stream(stream, "bad name")) == {"error": "Bad name to resolve"}
