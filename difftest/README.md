@@ -142,4 +142,5 @@ Mutated-bytes differential, 50 mutants each of four base proofs: 200 of 200 matc
 upstream `main` the same run gives 25 match and 11 diverge on the corpus, 64 of 200 mutants
 diverging, which is what this harness was built to find.
 
-`.github/workflows/ci.yml` runs `tests/` then `difftest/`, on Python 3.8 to 3.12.
+`.github/workflows/ci.yml` runs `tests/` on Python 3.10 to 3.15. Its separate `difftest` job runs
+`difftest/` once, on Python 3.10, so the oracle is built and cached once per run.
