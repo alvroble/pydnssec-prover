@@ -115,9 +115,9 @@ def find_corpus() -> str:
 
 def ensure_oracle(autobuild: bool = True) -> str:
     """Return the path to the Rust reference binary, building it if needed."""
-    if os.path.isfile(ORACLE_BIN) and os.access(ORACLE_BIN, os.X_OK):
-        return ORACLE_BIN
     if not autobuild or os.environ.get("DIFFTEST_AUTOBUILD") == "0":
+        if os.path.isfile(ORACLE_BIN) and os.access(ORACLE_BIN, os.X_OK):
+            return ORACLE_BIN
         raise OracleMissing(
             "Rust reference oracle not built. Run: (cd %s && cargo build --release --locked)"
             % ORACLE_DIR

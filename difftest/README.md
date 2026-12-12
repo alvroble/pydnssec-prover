@@ -28,10 +28,10 @@ python3 difftest/mutants.py --write       # dump diverging mutated proofs to dif
 ```
 
 Dependencies: pytest and the standard library on the Python side, a Rust toolchain on the
-reference side. Nothing else. `run.py` and `pytest` build the reference binary on first use with
-`cargo build --release --locked`, online, since a fresh cargo cache has none of the locked dependencies.
-Set `DIFFTEST_OFFLINE=1` to add `--offline` once they are cached, or `DIFFTEST_AUTOBUILD=0` to
-require a hand build.
+reference side. Nothing else. `run.py` and `pytest` run `cargo build --release --locked` every
+time, so cargo rebuilds the reference binary whenever its source changes. They build online, since
+a fresh cargo cache has none of the locked dependencies. Set `DIFFTEST_OFFLINE=1` to add
+`--offline` once they are cached, or `DIFFTEST_AUTOBUILD=0` to use an existing binary as is.
 
 `pyproject.toml` sets `testpaths = ["tests"]`, so a bare `pytest` will not pick this up. CI names
 the directory explicitly instead, leaving `pytest` alone for anyone who only wants the validator
