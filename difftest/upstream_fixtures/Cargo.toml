@@ -1,0 +1,12 @@
+[package]
+name = "upstream-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+dnssec-prover = { version = "=0.6.11", features = ["std"] }
+
+[[bin]]
+name = "upstream-fixtures"
+path = "src/main.rs"

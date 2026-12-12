@@ -1,6 +1,6 @@
 """Differential harness: same proof bytes into the Rust reference and the Python port.
 
-For every proof in the corpus the port must produce exactly what dnssec-prover 0.6.10 produces:
+For every proof in the corpus the port must produce exactly what dnssec-prover 0.6.11 produces:
 the same accept or reject decision, the same error, the same valid_from / expires /
 max_cache_ttl, the same verified records byte for byte, the same resolve_name output, the same
 verify_byte_stream JSON.
@@ -38,6 +38,9 @@ DEFAULT_CORPUS_CANDIDATES = [
 
 # The five BIP 353 proofs are not duplicated in the corpus. They live with the unit tests.
 BIP353_DIR = os.path.join(REPO, "tests", "data", "bip353")
+ROLLOVER_DIR = os.path.join(REPO, "tests", "data", "rollover")
+# Corpus sources whose blobs live with the unit tests rather than under difftest/corpus
+SHARED_BLOB_DIRS = {"bip353-example": BIP353_DIR, "upstream-0.6.11-fixture": ROLLOVER_DIR}
 
 ORACLE_DIR = os.path.join(HERE, "oracle")
 ORACLE_BIN = os.path.join(ORACLE_DIR, "target", "release", "difftest-oracle")
@@ -205,8 +208,8 @@ def load_cases(corpus: Optional[str] = None) -> List[Case]:
     cases: List[Case] = []
     for entry in index["cases"]:
         proof_rel = entry.get("proof_bin")
-        if proof_rel and entry.get("source") == "bip353-example":
-            proof_path = os.path.join(BIP353_DIR, os.path.basename(proof_rel))
+        if proof_rel and entry.get("source") in SHARED_BLOB_DIRS:
+            proof_path = os.path.join(SHARED_BLOB_DIRS[entry["source"]], os.path.basename(proof_rel))
         else:
             proof_path = os.path.join(corpus, proof_rel) if proof_rel else None
         if proof_path and not os.path.isfile(proof_path):
@@ -229,7 +232,7 @@ def load_cases(corpus: Optional[str] = None) -> List[Case]:
 
 
 class RustOracle:
-    """One long-lived dnssec-prover 0.6.10 process speaking the batch line protocol"""
+    """One long-lived dnssec-prover 0.6.11 process speaking the batch line protocol"""
 
     def __init__(self, binary: Optional[str] = None):
         self.binary = binary or ensure_oracle()

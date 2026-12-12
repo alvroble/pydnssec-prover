@@ -1,6 +1,6 @@
 // difftest-oracle: the Rust reference side of the pydnssec-prover differential harness.
 //
-// It wraps dnssec-prover 0.6.10 and:
+// It wraps dnssec-prover 0.6.11 and:
 //   * speaks a batch line protocol on stdin so one process handles the whole corpus,
 //   * dumps EVERY verified record canonically (name, type, and the full RFC 1035 wire encoding
 //     produced by dnssec_prover::ser::write_rr with ttl forced to 0),
@@ -85,7 +85,7 @@ fn err_name(e: &ValidationError) -> &'static str {
     }
 }
 
-// verify_byte_stream and do_verify_byte_stream: uniffi/src/lib.rs at dnssec-prover v0.6.10.
+// verify_byte_stream and do_verify_byte_stream: uniffi/src/lib.rs at dnssec-prover v0.6.11.
 pub fn verify_byte_stream(stream: Vec<u8>, name_to_resolve: String) -> String {
     let name = match Name::try_from(name_to_resolve) {
         Ok(name) => name,

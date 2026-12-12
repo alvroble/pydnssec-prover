@@ -624,7 +624,7 @@ def test_verify_byte_stream():
         }
     ]
     
-    # What each proof must yield, measured against dnssec-prover 0.6.10
+    # What each proof must yield, measured against dnssec-prover 0.6.11
     expected = [
         {
             "valid_from": 1753761600,

@@ -4,3 +4,4 @@ repro/
 __pycache__/
 *.pyc
 baseline.json
+upstream_fixtures/target/
