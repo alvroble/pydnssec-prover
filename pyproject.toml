@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "pydnssec-prover"
 version = "0.1.0"
 description = "A Python port of dnssec-prover: DNSSEC validation based on RFC 9102 proofs"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Alvaro Robledo", email = "alvroble@gmail.com"}
 ]
@@ -15,9 +16,8 @@ maintainers = [
     {name = "Alvaro Robledo", email = "alvroble@gmail.com"}
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers", 
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -28,7 +28,7 @@ classifiers = [
     "Topic :: Internet :: Name Service (DNS)",
     "Topic :: Security :: Cryptography",
 ]
-keywords = ["dns", "dnssec", "cryptography", "validation", "rfc9102"]
+keywords = ["dns", "dnssec", "cryptography", "validation", "rfc9102", "bip353", "bitcoin"]
 requires-python = ">=3.10"
 dependencies = []
 
@@ -42,6 +42,7 @@ Homepage = "https://github.com/alvroble/pydnssec-prover"
 Repository = "https://github.com/alvroble/pydnssec-prover"
 Issues = "https://github.com/alvroble/pydnssec-prover/issues"
 Documentation = "https://github.com/alvroble/pydnssec-prover#readme"
+Changelog = "https://github.com/alvroble/pydnssec-prover/blob/main/CHANGELOG.md"
 "Original Rust Implementation" = "https://github.com/TheBlueMatt/dnssec-prover"
 "Rust Documentation" = "https://docs.rs/dnssec-prover"
 

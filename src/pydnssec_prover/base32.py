@@ -2,7 +2,13 @@
 Base32 encoding and decoding using RFC4648 "extended hex" format
 
 This is a port of the base32 implementation from the Rust code,
-which itself was adapted from https://crates.io/crates/base32
+which itself was adapted from https://crates.io/crates/base32 (v0.4.0)
+by way of rust-lightning.
+
+The original portions of this software are Copyright (c) 2015 The base32 Developers.
+The remainder is copyright rust-lightning developers, as viewable in version control at
+https://github.com/lightningdevkit/rust-lightning/
+Used under the MIT license; see LICENSE.
 """
 
 from typing import List
