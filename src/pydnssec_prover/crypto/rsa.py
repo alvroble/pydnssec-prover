@@ -1,5 +1,9 @@
 """
 A simple RSA implementation which handles DNSSEC RSA validation
+
+A port of src/crypto/rsa.rs in dnssec-prover 0.6.11. It must accept exactly the signatures that
+does, so every check below has its counterpart there, including the ones a textbook verifier
+would not need.
 """
 
 from typing import Tuple, Optional
@@ -65,7 +69,11 @@ def validate_rsa(pk: bytes, sig_bytes: bytes, hash_input: bytes) -> bool:
         
         if modulus_byte_len > 512:  # Max 4096-bit RSA
             return False
-        
+
+        # Like any other 4096-bit integer, the signature may not be longer than 512 bytes, even if
+        # what makes it longer is leading zeros
+        if len(sig_bytes) > 512:
+            return False
         sig = int.from_bytes(sig_bytes, byteorder='big')
         
         if sig > modulus:
@@ -106,11 +114,18 @@ def validate_rsa(pk: bytes, sig_bytes: bytes, hash_input: bytes) -> bool:
         # Set the leading byte to 0x01
         hash_bytes[hash_write_pos] = 1
         
-        # Convert to integer (only use the bytes we need for this modulus size)
-        start_pos = 512 - modulus_byte_len
-        expected_hash = int.from_bytes(hash_bytes[start_pos:], byteorder='big')
+        # The whole encoding, never cut to the modulus length: for a modulus shorter than the
+        # encoding that would drop its 0x0001 header and part of its DigestInfo, and accept a
+        # signature over what is left. Such a modulus is smaller than the encoding, so the check
+        # below rejects it.
+        expected_hash = int.from_bytes(hash_bytes, byteorder='big')
         
         if expected_hash > modulus:
+            return False
+
+        # A modulus that is zero or even is rejected outright, as upstream's modular
+        # exponentiation does: an even modulus has the factor two, so it is no RSA key at all.
+        if modulus % 2 == 0:
             return False
         
         # Verify signature by doing RSA public key operation: sig^exp mod modulus

@@ -12,19 +12,11 @@ from functools import cmp_to_key
 import json
 from io import BytesIO
 
-try:
-    from . import base32
-    from .crypto import Hasher, validate_rsa, validate_ecdsa_256r1, validate_ecdsa_384r1
-    from .rr import (Name, Record, DnsKey, DS, RRSig, CName, DName, NSec, NSec3,
-                     name_ends_with_labels)
-    from .ser import write_name
-except ImportError:
-    # Handle direct script execution
-    import base32
-    from crypto import Hasher, validate_rsa, validate_ecdsa_256r1, validate_ecdsa_384r1
-    from rr import (Name, Record, DnsKey, DS, RRSig, CName, DName, NSec, NSec3,
-                    name_ends_with_labels)
-    from ser import write_name
+from . import base32
+from .crypto import Hasher, validate_rsa, validate_ecdsa_256r1, validate_ecdsa_384r1
+from .rr import (Name, Record, DnsKey, DS, RRSig, CName, DName, NSec, NSec3,
+                 name_ends_with_labels)
+from .ser import write_name
 
 # Maximum number of proof steps to prevent infinite loops
 MAX_PROOF_STEPS = 20
@@ -750,11 +742,8 @@ def _do_verify_byte_stream(stream: bytes, name_to_resolve: Name) -> str:
     """
     Internal implementation of verify_byte_stream that can raise exceptions.
     """
-    try:
-        from . import rr
-    except ImportError:
-        import rr
-    
+    from . import rr
+
     # Parse RR stream from bytes
     rrs = rr.parse_rr_stream(stream)
     
