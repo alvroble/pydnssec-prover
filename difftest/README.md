@@ -36,6 +36,8 @@ reference side. Nothing else. `run.py` and `pytest` run `cargo build --release -
 time, so cargo rebuilds the reference binary whenever its source changes. They build online, since
 a fresh cargo cache has none of the locked dependencies. Set `DIFFTEST_OFFLINE=1` to add
 `--offline` once they are cached, or `DIFFTEST_AUTOBUILD=0` to use an existing binary as is.
+`oracle/rust-toolchain.toml` pins Rust 1.99.0, and `rustup toolchain install` in `difftest/oracle`
+installs it.
 
 `pyproject.toml` sets `testpaths = ["tests"]`, so a bare `pytest` will not pick this up. CI names
 the directory explicitly instead, leaving `pytest` alone for anyone who only wants the validator
