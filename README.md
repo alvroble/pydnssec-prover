@@ -1,11 +1,8 @@
 # PyDNSSEC Prover
 
-> **⚠️ WARNING: This is a Work In Progress (WIP)**
-> 
-> This Python port is still under active development and may have bugs or incomplete features. 
-> The API is not yet stable and may change between versions. Use at your own risk.
-> 
-> For production use, consider using the original Rust implementation: [dnssec-prover](https://github.com/TheBlueMatt/dnssec-prover)
+> **Status: beta.** Version 0.1 accepts and rejects exactly what dnssec-prover 0.6.11 does on
+> every input tested, but it is new and the API may still change before 1.0. Read
+> [Security](#security) before using it.
 
 A Python port of [dnssec-prover](https://github.com/TheBlueMatt/dnssec-prover): DNSSEC validation based on RFC 9102 proofs. This library provides offline DNSSEC validation capabilities.
 
@@ -17,7 +14,7 @@ A Python port of [dnssec-prover](https://github.com/TheBlueMatt/dnssec-prover): 
 - Support for RFC 9102 proofs
 - Cryptographic verification of DNS records
 - Support for RSA and ECDSA signatures
-- **Minimal dependencies** - uses only Python standard library
+- **No runtime dependencies**: only the Python standard library
 - Comprehensive test suite
 - Python port of the Rust implementation
 
@@ -32,7 +29,7 @@ For more details about the original implementation and its architecture, see:
 
 ## Installation
 
-### From PyPI (when published)
+### From PyPI
 
 ```bash
 pip install pydnssec-prover
@@ -150,8 +147,30 @@ For advanced usage, you can also use the lower-level functions:
 ### Running Tests
 
 ```bash
-pytest
+pip install -e ".[test]"
+pytest tests/        # unit tests, including the Wycheproof vectors
+pytest difftest/     # compares every result with the Rust reference (needs cargo)
 ```
+
+## Security
+
+Before using the results, callers must:
+
+1. **Check the time.** The library never reads the clock. Use the records only if the current
+   UNIX time is between `valid_from` and `expires`.
+2. **Cap the input size.** Validation time grows linearly with the proof, with no upper bound.
+   BIP 353 proofs are a few KB, so rejecting anything over 64 KB is safe.
+3. **Apply the rules of the protocol on top.** The library checks DNSSEC only. For example, a
+   proof holding two `bitcoin:` TXT records is valid DNSSEC; deciding what BIP 353 does with it
+   is up to the caller.
+
+An [AI-assisted security audit](https://alvroble.com/reports/2026-12-12-pydnssec-prover-security-audit/)
+of version 0.1 compared it with the Rust reference on 21,836 inputs and found no difference after
+the fixes it led to. It is not a professional audit.
+
+Please report vulnerabilities privately, through
+[GitHub security advisories](https://github.com/alvroble/pydnssec-prover/security/advisories/new),
+not in public issues.
 
 ## License
 
@@ -179,4 +198,4 @@ This library has **zero runtime dependencies** and uses only Python's standard l
 ## Related Projects
 
 - [Original Rust dnssec-prover](https://github.com/TheBlueMatt/dnssec-prover) - The original implementation this is ported from
-- [RFC 9102](https://tools.ietf.org/rfc/rfc9102.txt) - TLS DNSSEC Chain Extension 
+- [RFC 9102](https://www.rfc-editor.org/rfc/rfc9102) - TLS DNSSEC Chain Extension
