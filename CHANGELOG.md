@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); before 1.0 the API may still change.
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-12-12
 
 First release. A pure-Python port of
 [dnssec-prover](https://github.com/TheBlueMatt/dnssec-prover) 0.6.11 that validates
