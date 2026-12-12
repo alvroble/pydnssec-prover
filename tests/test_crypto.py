@@ -1,16 +1,42 @@
 """
 Test cases for the crypto module, ported from the Rust implementation
+
+The expected verdicts are those of dnssec-prover 0.6.11's production build, measured by calling
+its crypto module directly (built with --cfg dnssec_validate_bench, which only makes that module
+public). Where that differs from what Wycheproof calls valid, the reference wins: see
+REFERENCE_REJECTS_VALID.
 """
 
+import hashlib
 import os
 import json
+import sys
 import pytest
 from typing import Optional, Callable
+
+from pydnssec_prover import verify_byte_stream
 
 from pydnssec_prover.crypto.secp256r1 import validate_ecdsa as validate_256r1
 from pydnssec_prover.crypto.secp384r1 import validate_ecdsa as validate_384r1
 from pydnssec_prover.crypto.rsa import validate_rsa
 from pydnssec_prover.crypto.hash import Hasher, HashResult
+
+
+# Valid ECDSA signatures dnssec-prover rejects on purpose outside its own tests (its test build
+# accepts them, which is why its Wycheproof test passes): a point at infinity in an intermediate
+# step of its Shamir ladder (#295, #426, #427), or a result whose x coordinate is at least the
+# group order (#350, #382). Either happens at random with probability around 2^-128, so only the
+# key holder can produce one. See src/crypto/ec.rs.
+REFERENCE_REJECTS_VALID = {
+    ("ecdsa_secp256r1_sha256_test.json", 295),
+    ("ecdsa_secp256r1_sha256_test.json", 350),
+    ("ecdsa_secp384r1_sha256_test.json", 295),
+    ("ecdsa_secp384r1_sha256_test.json", 350),
+    ("ecdsa_secp384r1_sha256_test.json", 426),
+    ("ecdsa_secp384r1_sha256_test.json", 427),
+    ("ecdsa_secp384r1_sha384_test.json", 295),
+    ("ecdsa_secp384r1_sha384_test.json", 382),
+}
 
 
 def open_file(name: str):
@@ -117,7 +143,8 @@ def decode_asn(sig: str, int_len: int) -> Optional[bytes]:
     return bytes(sig_bytes)
 
 
-def run_ecdsa_tests(test_data: dict, int_len: int, validate_fn: Callable, hash_fn: Callable):
+def run_ecdsa_tests(test_data: dict, int_len: int, validate_fn: Callable, hash_fn: Callable,
+                    file_name: str):
     """Helper function to run ECDSA validation using the provided test data"""
     for group_idx, group in enumerate(test_data["testGroups"]):
         pk_str = group["publicKey"]["uncompressed"]
@@ -128,7 +155,8 @@ def run_ecdsa_tests(test_data: dict, int_len: int, validate_fn: Callable, hash_f
             msg = bytes.fromhex(test["msg"])
             
             expected_result = test["result"]
-            expected_valid = expected_result == "valid"
+            expected_valid = (expected_result == "valid"
+                              and (file_name, test["tcId"]) not in REFERENCE_REJECTS_VALID)
             
             sig = decode_asn(test["sig"], int_len)
             if sig is None:
@@ -197,7 +225,7 @@ def test_ecdsa_256r1():
         hasher := Hasher.sha256(),
         hasher.update(msg),
         hasher.finish()
-    )[2])
+    )[2], "ecdsa_secp256r1_sha256_test.json")
 
 
 def test_ecdsa_384r1_sha256():
@@ -209,7 +237,7 @@ def test_ecdsa_384r1_sha256():
         hasher := Hasher.sha256(),
         hasher.update(msg),
         hasher.finish()
-    )[2])
+    )[2], "ecdsa_secp384r1_sha256_test.json")
 
 
 def test_ecdsa_384r1_sha384():
@@ -221,7 +249,7 @@ def test_ecdsa_384r1_sha384():
         hasher := Hasher.sha384(),
         hasher.update(msg),
         hasher.finish()
-    )[2])
+    )[2], "ecdsa_secp384r1_sha384_test.json")
 
 
 # RSA test cases
@@ -295,6 +323,149 @@ def test_rsa4096_sha512():
         hasher.update(msg),
         hasher.finish()
     )[2])
+
+
+def test_reference_rejects_valid_list_is_exact():
+    """Every listed exception is a Wycheproof-valid vector, so the list cannot rot"""
+    for file_name, tc_id in REFERENCE_REJECTS_VALID:
+        data = json.loads(open_file(file_name))
+        results = [t["result"] for g in data["testGroups"] for t in g["tests"] if t["tcId"] == tc_id]
+        assert results == ["valid"], (file_name, tc_id)
+
+
+def _first_valid(file_name: str, int_len: int = 0):
+    """Public key, signature and SHA-256 digest of the first valid vector in a Wycheproof file"""
+    data = json.loads(open_file(file_name))
+    group = data["testGroups"][0]
+    test = next(t for t in group["tests"] if t["result"] == "valid")
+    digest = hashlib.sha256(bytes.fromhex(test["msg"])).digest()
+    if int_len:
+        return bytes.fromhex(group["publicKey"]["uncompressed"])[1:], decode_asn(test["sig"], int_len), digest
+    key = group["publicKey"]
+    e = bytes.fromhex(key["publicExponent"]).lstrip(b"\0")
+    pk = bytes([len(e)]) + e + bytes.fromhex(key["modulus"]).lstrip(b"\0")
+    return pk, bytes.fromhex(test["sig"]), digest
+
+
+P256_N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
+
+
+# RSA boundaries. With e = 1 a "signature" is its own encoding, so any encoding can be tested
+# against any modulus without a private key.
+
+SHA256_PFX = bytes.fromhex("003031300d060960864801650304020105000420")
+
+
+def _e1_key(modulus: int, modlen: int) -> bytes:
+    return bytes([1, 1]) + modulus.to_bytes(modlen, "big")
+
+
+def _pkcs1_encoding(digest: bytes, modlen: int) -> bytes:
+    """0x0001 FF.. 0x00 DigestInfo digest: modlen bytes, or more when modlen is too short for it"""
+    pad = max(0, modlen - 2 - len(SHA256_PFX) - len(digest))
+    return b"\x00\x01" + b"\xff" * pad + SHA256_PFX + digest
+
+
+@pytest.mark.parametrize("modlen", [54, 256])
+def test_rsa_e1_control_case_verifies(modlen):
+    """
+    The construction itself is sound: an odd modulus accepts the exact encoding, down to 54 bytes,
+    the shortest that holds all of it for SHA-256
+    """
+    digest = hashlib.sha256(b"x").digest()
+    modulus = (1 << (modlen * 8 - 1)) | 1
+    assert validate_rsa(_e1_key(modulus, modlen), _pkcs1_encoding(digest, modlen), digest)
+
+
+@pytest.mark.parametrize("modlen", [33, 40, 53])
+def test_rsa_modulus_shorter_than_the_encoding_is_rejected(modlen):
+    """
+    A modulus too short for the whole PKCS#1 encoding must not verify what is left of it
+
+    Cutting the encoding to the modulus length drops the 0x0001 header and part of the DigestInfo.
+    dnssec-prover compares the whole encoding and so rejects; this port once accepted.
+    """
+    digest = hashlib.sha256(b"x").digest()
+    modulus = (1 << (modlen * 8 - 1)) | 1
+    truncated = _pkcs1_encoding(digest, modlen)[-modlen:]
+    assert not validate_rsa(_e1_key(modulus, modlen), truncated, digest)
+
+
+def test_rsa_even_modulus_is_rejected():
+    digest = hashlib.sha256(b"x").digest()
+    modulus = (1 << 2047) | 2
+    assert not validate_rsa(_e1_key(modulus, 256), _pkcs1_encoding(digest, 256)[-256:], digest)
+
+
+def test_rsa_signature_with_a_leading_zero_byte_verifies():
+    pk, sig, h = _first_valid("rsa_signature_2048_sha256_test.json")
+    assert validate_rsa(pk, b"\0" + sig, h)
+
+
+def test_rsa_signature_longer_than_512_bytes_is_rejected():
+    """Even when only leading zeros make it longer, as dnssec-prover's U4096 parsing requires"""
+    pk, sig, h = _first_valid("rsa_signature_2048_sha256_test.json")
+    assert not validate_rsa(pk, b"\0" * (513 - len(sig)) + sig, h)
+
+
+# ECDSA boundaries
+
+
+def _p256_parts():
+    pk, sig, h = _first_valid("ecdsa_secp256r1_sha256_test.json", 32)
+    return pk, int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big"), h
+
+
+@pytest.mark.parametrize("which,value", [("r", 0), ("s", 0), ("r", P256_N), ("s", P256_N)])
+def test_ecdsa_out_of_range_r_or_s_is_rejected(which, value):
+    pk, r, s, h = _p256_parts()
+    r, s = (value, s) if which == "r" else (r, value)
+    assert not validate_256r1(pk, r.to_bytes(32, "big") + s.to_bytes(32, "big"), h)
+
+
+def test_ecdsa_negated_s_verifies():
+    """ECDSA is malleable in s, and dnssec-prover does not enforce low s, so neither do we"""
+    pk, r, s, h = _p256_parts()
+    assert validate_256r1(pk, r.to_bytes(32, "big") + (P256_N - s).to_bytes(32, "big"), h)
+
+
+def test_ecdsa_hash_longer_than_the_curve_is_rejected():
+    """dnssec-prover rejects such a hash rather than truncating it"""
+    pk, r, s, h = _p256_parts()
+    assert not validate_256r1(pk, r.to_bytes(32, "big") + s.to_bytes(32, "big"), h + b"\0")
+
+
+# Robustness
+
+
+def test_validation_works_from_a_deep_call_stack():
+    """
+    A valid proof stays valid however deep the caller's stack is
+
+    The modular inverse used to recurse once per Euclid step, several hundred deep on P-384, and
+    the RecursionError surfaced as an invalid signature.
+    """
+    path = os.path.join(os.path.dirname(__file__), "data", "rollover", "both-signatures.bin")
+    with open(path, "rb") as f:
+        proof = f.read()
+    name = "matt.user._bitcoin-payment.mattcorallo.com."
+
+    def depth():
+        frame, n = sys._getframe(), 0
+        while frame:
+            frame, n = frame.f_back, n + 1
+        return n
+
+    headroom = 60  # what one validation needs above the caller, with room to spare
+    target = sys.getrecursionlimit() - headroom
+
+    def call_at(remaining):
+        if remaining > 0:
+            return call_at(remaining - 1)
+        return json.loads(verify_byte_stream(proof, name))
+
+    result = call_at(target - depth())
+    assert "error" not in result, result
 
 
 if __name__ == "__main__":

@@ -11,13 +11,8 @@ import struct
 import json
 from io import BytesIO
 
-try:
-    from . import ser
-    from .ser import SerializationError
-except ImportError:
-    # Handle direct script execution
-    import ser
-    from ser import SerializationError
+from . import ser
+from .ser import SerializationError
 
 
 def name_ends_with_labels(name: bytes, suffix: str) -> bool:

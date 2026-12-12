@@ -2,11 +2,7 @@
 secp256r1 validation for DNSSEC signatures
 """
 
-try:
-    from . import ec
-except ImportError:
-    # Handle direct script execution
-    import ec
+from . import ec
 
 
 class P256Curve:
