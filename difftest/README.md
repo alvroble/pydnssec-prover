@@ -133,16 +133,23 @@ bugs, so fixing the port cannot silently blind them.
 
 ## Baseline
 
-Against the validator branch, reference `dnssec-prover` 0.6.10, corpus captured 2026-09-02:
+Reference `dnssec-prover` 0.6.10, corpus captured 2026-09-02. Of the 42 corpus cases, 36 have
+proof bytes and 6 are negatives that every run reports as SKIP. Each count comes from the command
+beside it, at this commit:
 
 ```
-42 corpus cases: 36 with proof bytes, 6 negatives with nothing to replay
-36 MATCH   0 DIVERGE   6 SKIP
+python3 difftest/run.py                                  # 36 MATCH   0 DIVERGE
+python3 difftest/run.py --rev 028d6a3                    # 23 MATCH  13 DIVERGE, main before #3
+python3 difftest/run.py --rev 4308c46                    # 29 MATCH   7 DIVERGE, main before #5
+pytest difftest/ -m mutation                             #  0 of 200 mutants diverge
+DIFFTEST_PORT_REV=028d6a3 pytest difftest/ -m mutation   # 64 of 200 mutants diverge
+DIFFTEST_PORT_REV=4308c46 pytest difftest/ -m mutation   #  1 of 200 mutants diverge
 ```
 
-Mutated-bytes differential, 50 mutants each of four base proofs: 200 of 200 match. Against
-upstream `main` the same run gives 25 match and 11 diverge on the corpus, 64 of 200 mutants
-diverging, which is what this harness was built to find.
+The mutation counts are summed over the four base proofs, 50 mutants each. Of the 13 corpus cases
+that diverge at `028d6a3`, 11 differ in the verdict or the verified records and 2 only in
+`verify_byte_stream`. The 7 corpus cases that diverge at `4308c46` differ only in
+`verify_byte_stream`, the function #5 fixed.
 
 `.github/workflows/ci.yml` runs `tests/` on Python 3.10 to 3.15. Its separate `difftest` job runs
 `difftest/` once, on Python 3.10, so the oracle is built and cached once per run.
