@@ -1,5 +1,5 @@
 {
-  "oracle": "dnssec-prover 0.6.10",
+  "oracle": "dnssec-prover 0.6.11",
   "source": "BIP 353 appendix examples, replayed through dnssec-prover",
   "cases": [
     {

@@ -139,7 +139,7 @@ def print_report(data: Dict[str, Any], quiet: bool = False) -> None:
     skipped = data["skipped"]
     results: List[CaseResult] = data["results"]
 
-    print("DNSSEC proof differential: dnssec-prover 0.6.10 (Rust) vs pydnssec-prover (Python)")
+    print("DNSSEC proof differential: dnssec-prover 0.6.11 (Rust) vs pydnssec-prover (Python)")
     print("corpus: %s" % data["corpus"])
     print("port  : %s" % data["port"])
     print(

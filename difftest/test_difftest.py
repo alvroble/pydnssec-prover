@@ -1,4 +1,4 @@
-"""Differential test suite: pydnssec-prover must agree with dnssec-prover 0.6.10, exactly.
+"""Differential test suite: pydnssec-prover must agree with dnssec-prover 0.6.11, exactly.
 
     pytest difftest/                         # everything
     pytest difftest/ -k corpus               # just the corpus cases
@@ -44,6 +44,7 @@ MUTATION_BASES = [
     "bip353/03-a-x-domain-cname-wild-valid",
     "live/satoshi.user._bitcoin-payment.twelve.cash",
     "live/a.nsec_tests.dnssec_proof_tests.bitcoin.ninja",
+    "rollover/both-signatures",
 ]
 
 

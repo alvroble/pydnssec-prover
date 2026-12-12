@@ -1,7 +1,7 @@
 """
 Validation tests against the BIP 353 appendix proofs checked in under tests/data/bip353
 
-Every expected value was measured by running the same proof bytes through dnssec-prover 0.6.10.
+Every expected value was measured by running the same proof bytes through dnssec-prover 0.6.11.
 These fixtures are required: a missing one is a failure, not a skip.
 
 The proofs are snapshots and their RRSig windows have expired. That is fine, because neither this
@@ -44,7 +44,7 @@ def _run(case):
 
 @pytest.mark.parametrize("case", CASES, ids=[c["case"] for c in CASES])
 def test_matches_rust_oracle(case):
-    """Each proof must give exactly the answer dnssec-prover 0.6.10 gave"""
+    """Each proof must give exactly the answer dnssec-prover 0.6.11 gave"""
     if not case["chain_valid"]:
         with pytest.raises(ValidationError):
             _run(case)

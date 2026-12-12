@@ -2,7 +2,7 @@
 
 Runs the same DNSSEC proof bytes through both implementations and requires them to agree exactly:
 
-* `dnssec-prover` 0.6.10, Matt Corallo's Rust crate, the reference,
+* `dnssec-prover` 0.6.11, Matt Corallo's Rust crate, the reference,
 * `pydnssec_prover`, the Python port in this repo, the thing under test.
 
 Compared, per proof: the accept or reject decision, the specific error on reject, `valid_from`,
@@ -60,9 +60,10 @@ report header states which tree it measured, and says so when the working tree i
 ## The corpus
 
 A pinned copy lives in `difftest/corpus` and is used by default, so a clean checkout runs the
-whole suite with no setup. It is 42 cases: 31 live proofs, 6 live negatives, and BIP 353's own 5
-example proofs. `INDEX.json` records the sha256 every blob must have, and
-`test_corpus_blob_matches_its_recorded_digest` checks all 36 of them.
+whole suite with no setup. It is 44 cases: 31 live proofs, 6 live negatives, BIP 353's own 5
+example proofs, and 2 proofs from a zone in the middle of an algorithm rollover. `INDEX.json`
+records the sha256 every blob must have, and `test_corpus_blob_matches_its_recorded_digest` checks
+all 38 of them.
 
 To run against a different or freshly captured corpus:
 
@@ -76,7 +77,13 @@ With no corpus at all the suite fails with that message rather than skipping qui
 The five BIP 353 proofs are read from `tests/data/bip353`, where `tests/test_bip353.py` also
 runs them. The corpus holds no second copy.
 
-Six of the 42 cases carry no proof bytes. They are names for which the reference could not
+The two rollover proofs are read from `tests/data/rollover`, where `tests/test_rollover.py` also
+runs them. They are mattcorallo.com. with a TXT record signed both by its published key and by an
+algorithm 14 key not yet in its DNSKEY set, which dnssec-prover 0.6.11 must skip rather than
+reject. `upstream_fixtures/` rebuilds them from the fixtures of that release's own unit test,
+`check_rrsig_from_unpublished_key_is_ignored`; see the header of its `src/main.rs`.
+
+Six of the 44 cases carry no proof bytes. They are names for which the reference could not
 *build* a proof at all: NXDOMAIN, NODATA, Cloudflare NSEC black lies. There is nothing to replay
 offline, so a bytes-in differential cannot cover them.
 
@@ -108,7 +115,7 @@ thing wrong is the date.
 
 ```
 corpus/               the pinned proofs, with INDEX.json recording each blob's sha256
-oracle/               the Rust reference side, links dnssec-prover 0.6.10
+oracle/               the Rust reference side, links dnssec-prover 0.6.11
   src/main.rs           batch line protocol on stdin, one JSON result per line
 pyside.py             the Python side, same JSON schema, so the two are directly comparable
 harness.py            corpus loading, clock pinning, the comparator, the wall-clock layer
@@ -133,23 +140,30 @@ bugs, so fixing the port cannot silently blind them.
 
 ## Baseline
 
-Reference `dnssec-prover` 0.6.10, corpus captured 2026-09-02. Of the 42 corpus cases, 36 have
+Reference `dnssec-prover` 0.6.11, live corpus captured 2026-09-02. Of the 44 corpus cases, 38 have
 proof bytes and 6 are negatives that every run reports as SKIP. Each count comes from the command
 beside it, at this commit:
 
 ```
-python3 difftest/run.py                                  # 36 MATCH   0 DIVERGE
-python3 difftest/run.py --rev 028d6a3                    # 23 MATCH  13 DIVERGE, main before #3
-python3 difftest/run.py --rev 4308c46                    # 29 MATCH   7 DIVERGE, main before #5
-pytest difftest/ -m mutation                             #  0 of 200 mutants diverge
-DIFFTEST_PORT_REV=028d6a3 pytest difftest/ -m mutation   # 64 of 200 mutants diverge
-DIFFTEST_PORT_REV=4308c46 pytest difftest/ -m mutation   #  1 of 200 mutants diverge
+python3 difftest/run.py                                  # 38 MATCH   0 DIVERGE
+python3 difftest/run.py --rev 028d6a3                    # 24 MATCH  14 DIVERGE, main before #3
+python3 difftest/run.py --rev 4308c46                    # 30 MATCH   8 DIVERGE, main before #5
+python3 difftest/run.py --rev 39d8ff8                    # 37 MATCH   1 DIVERGE, before 0.6.11
+pytest difftest/ -m mutation                             #  0 of 250 mutants diverge
+DIFFTEST_PORT_REV=028d6a3 pytest difftest/ -m mutation   # 78 of 250 mutants diverge
+DIFFTEST_PORT_REV=4308c46 pytest difftest/ -m mutation   #  5 of 250 mutants diverge
+DIFFTEST_PORT_REV=39d8ff8 pytest difftest/ -m mutation   #  4 of 250 mutants diverge
 ```
 
-The mutation counts are summed over the four base proofs, 50 mutants each. Of the 13 corpus cases
-that diverge at `028d6a3`, 11 differ in the verdict or the verified records and 2 only in
-`verify_byte_stream`. The 7 corpus cases that diverge at `4308c46` differ only in
-`verify_byte_stream`, the function #5 fixed.
+The mutation counts are summed over the five base proofs, 50 mutants each. Of the 14 corpus cases
+that diverge at `028d6a3`, 12 differ in the verdict or the verified records and 2 only in
+`verify_byte_stream`. Of the 8 that diverge at `4308c46`, 7 differ only in `verify_byte_stream`,
+the function #5 fixed, and one is the rollover proof. At `39d8ff8`, the last commit before the port
+followed 0.6.11, the rollover proof is the one divergence: the port rejects it, 0.6.11 accepts it.
+Its 4 diverging mutants are the same fix again: 3 are copies of the rollover proof with a bit
+flipped somewhere the validator does not read, and the fourth turns the algorithm of an RRSig in
+`bip353/03` into 9, which no key has, so 0.6.11 skips that signature as it would any other with no
+matching key.
 
 `.github/workflows/ci.yml` runs `tests/` on Python 3.10 to 3.15. Its separate `difftest` job runs
 `difftest/` once, on Python 3.10, so the oracle is built and cached once per run.

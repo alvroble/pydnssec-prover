@@ -24,7 +24,7 @@ def pytest_configure(config):
 
 @pytest.fixture(scope="session")
 def oracle():
-    """One long-lived dnssec-prover 0.6.10 process, shared by the whole session."""
+    """One long-lived dnssec-prover 0.6.11 process, shared by the whole session."""
     try:
         o = harness.RustOracle()
     except harness.OracleMissing as exc:

@@ -63,6 +63,23 @@ class ValidationError(Exception):
         super().__init__(f"{error_type.value}: {message}" if message else error_type.value)
 
 
+class NoDnsKeyFound(ValidationError):
+    """
+    No DNSKEY in the set offered could have made this RRSig
+
+    Zones commonly publish signatures from a new key before the key itself when rolling keys, and
+    must do so when rolling algorithms, so such an RRSig is skipped rather than failing the proof.
+    It authenticates nothing either way: the records still need a signature from a published key.
+    This is VerifyErr::NoDnsKeyFound in dnssec-prover 0.6.11.
+
+    It is an INVALID ValidationError, so a caller of verify_rrsig that does not handle it
+    separately still treats the signature as unverified.
+    """
+
+    def __init__(self):
+        super().__init__(ValidationError.ErrorType.INVALID, "No matching DNSKEY")
+
+
 @dataclass
 class VerifiedRRStream:
     """
@@ -197,8 +214,9 @@ def verify_rrsig(signature: RRSig, dnskeys: List[DnsKey], records: List[Record])
         True if the signature is valid
 
     Raises:
-        ValidationError: INVALID if no key matched or the signature did not verify,
-            UNSUPPORTED_ALGORITHM if we cannot check this algorithm at all
+        NoDnsKeyFound: no usable key has the signature's key tag and algorithm
+        ValidationError: INVALID if the signature did not verify, UNSUPPORTED_ALGORITHM if we
+            cannot check this algorithm at all
     """
     # Verify that all records match the signature's type
     for record in records:
@@ -320,8 +338,8 @@ def verify_rrsig(signature: RRSig, dnskeys: List[DnsKey], records: List[Record])
 
         return True
 
-    # No matching key found
-    raise ValidationError(ValidationError.ErrorType.INVALID, "No matching DNSKEY")
+    # No matching key found. The callers skip such a signature: see NoDnsKeyFound.
+    raise NoDnsKeyFound()
 
 
 def verify_rr_set(signatures: List[RRSig], validated_dnskeys: List[DnsKey], 
@@ -343,14 +361,13 @@ def verify_rr_set(signatures: List[RRSig], validated_dnskeys: List[DnsKey],
     found_unsupported_alg = False
     
     for sig in signatures:
-        # Check if we have a matching validated key
-        if not any(key.key_tag() == sig.key_tag for key in validated_dnskeys):
-            # Some DNS servers include spurious RRSig records. Ignore them.
-            continue
-        
         try:
             if verify_rrsig(sig, validated_dnskeys, records):
                 return sig
+        except NoDnsKeyFound:
+            # A signature from a key we were not given, such as one published ahead of its key
+            # during a rollover, or a spurious RRSig some servers include. Ignore it.
+            continue
         except ValidationError as e:
             if e.error_type == ValidationError.ErrorType.UNSUPPORTED_ALGORITHM:
                 # There may be redundant signatures by different keys, where one we don't
@@ -504,6 +521,10 @@ def verify_rr_stream(rr_stream: List[Record]) -> VerifiedRRStream:
 
             try:
                 verify_rrsig(rrsig, dnskeys, signed_records)
+            except NoDnsKeyFound:
+                # Signed by a key not (yet) in this zone's DNSKEY set, e.g. mid-rollover. It
+                # authenticates nothing, so skip it; another RRSig may still cover these records.
+                continue
             except ValidationError as e:
                 if e.error_type == ValidationError.ErrorType.UNSUPPORTED_ALGORITHM:
                     continue

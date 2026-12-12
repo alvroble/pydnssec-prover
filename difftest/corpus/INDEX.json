@@ -1,8 +1,8 @@
 {
  "corpus": "differential test corpus for a pure-Python port of dnssec-prover",
- "oracle": "dnssec-prover 0.6.10, built from difftest/oracle",
+ "oracle": "dnssec-prover 0.6.11, built from difftest/oracle",
  "note": "Pinned copy of the differential corpus. Proof blobs only; every replayable case records the sha256 its blob must have. Live proofs are snapshots whose signature windows have expired, which is expected: see difftest/README.md on clock pinning.",
- "case_count": 42,
+ "case_count": 44,
  "cases": [
   {
    "case": "live/a.nsec_tests.dnssec_proof_tests.bitcoin.ninja",
@@ -2127,6 +2127,47 @@
     "chain_valid": false,
     "error": "Invalid"
    }
+  },
+  {
+   "case": "rollover/both-signatures",
+   "query_name": "matt.user._bitcoin-payment.mattcorallo.com.",
+   "source": "upstream-0.6.11-fixture",
+   "proof_bin": "rollover/both-signatures.bin",
+   "proof_bytes": 3384,
+   "proof_sha256": "f3831a52dff0ca58628a7fec85ebab7f3eb082d5d466d0f34db5a6945b8917e2",
+   "expected": "valid",
+   "reason": "Both TXT signatures as the zone serves them: one by the published algorithm 13 ZSK (key tag 42032), one by the algorithm 14 ZSK (key tag 1476) that is not yet in the DNSKEY set. The second must be skipped, not fail the proof. Rebuilt from the fixtures of dnssec-prover 0.6.11's check_rrsig_from_unpublished_key_is_ignored test; dnssec-prover 0.6.10 rejects both.",
+   "oracle_chain_result": {
+    "parsed": true,
+    "rr_count": 20,
+    "chain_valid": true,
+    "valid_from": 1796616000,
+    "expires": 1797088249,
+    "max_cache_ttl": 3600,
+    "records": [
+     "as long as it doesn't start with bitcoin:, other records should be ignored",
+     "bitcoin:bc1qztwy6xen3zdtt7z0vrgapmjtfz8acjkfp5fp7l?lno=lno1zr5qyugqgskrk70kqmuq7v3dnr2fnmhukps9n8hut48vkqpqnskt2svsqwjakp7k6pyhtkuxw7y2kqmsxlwruhzqv0zsnhh9q3t9xhx39suc6qsr07ekm5esdyum0w66mnx8vdquwvp7dp5jp7j3v5cp6aj0w329fnkqqv60q96sz5nkrc5r95qffx002q53tqdk8x9m2tmt85jtpmcycvfnrpx3lr45h2g7na3sec7xguctfzzcm8jjqtj5ya27te60j03vpt0vq9tm2n9yxl2hngfnmygesa25s4u4zlxewqpvp94xt7rur4rhxunwkthk9vly3lm5hh0pqv4aymcqejlgssnlpzwlggykkajp7yjs5jvr2agkyypcdlj280cy46jpynsezrcj2kwa2lyr8xvd6lfkph4xrxtk2xc3lpq"
+    ]
+   },
+   "valid_from": 1796616000,
+   "expires": 1797088249
+  },
+  {
+   "case": "rollover/unpublished-key-only",
+   "query_name": "matt.user._bitcoin-payment.mattcorallo.com.",
+   "source": "upstream-0.6.11-fixture",
+   "proof_bin": "rollover/unpublished-key-only.bin",
+   "proof_bytes": 3231,
+   "proof_sha256": "07ff19e6c9be9bfc1f1a673582ae8f6a4c1a2e8d5f09f3920a86ab8b2dc878b2",
+   "expected": "invalid",
+   "reason": "Only the signature by the unpublished algorithm 14 ZSK. Nothing can verify it, so nothing is authenticated and the proof is invalid. Rebuilt from the fixtures of dnssec-prover 0.6.11's check_rrsig_from_unpublished_key_is_ignored test; dnssec-prover 0.6.10 rejects both.",
+   "oracle_chain_result": {
+    "parsed": true,
+    "rr_count": 19,
+    "chain_valid": false,
+    "error": "invalid"
+   },
+   "invalid_at_layer": "dnssec"
   }
  ]
 }
